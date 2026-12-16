@@ -193,6 +193,26 @@ def test_everything_else_still_stops_the_task(monkeypatch, mode, error):
     assert len(seen) == 1
 
 
+def test_drive_missing_app_explains_failure_without_echoing_client_text(monkeypatch):
+    as_brain_host(monkeypatch, "macos")
+    seen = []
+    planner(monkeypatch, [['open "Missing"']], seen)
+
+    async def run():
+        async with client("drive", platform="macos", drive_consent=True) as (ws, s):
+            s.cfg.provider = "openrouter:test/planner"
+            await send(ws, "input.text.append", text="find the portal in my browser")
+            c = (await until(ws, "computer.commands"))["cmds"][0]
+            await refuse(ws, c, "open_not_found: private detail")
+            failure = await until(ws, "error", code="stopped")
+            assert "app or folder not found" in failure["message"]
+            assert "private detail" not in failure["message"]
+            await until(ws, "task.updated", state="stopped")
+
+    asyncio.run(run())
+    assert len(seen) == 1
+
+
 def test_recoverable_table_and_prompts():
     assert recoverable("no_target_app", "background") == RECOVERY_HINTS["no_target_app"]
     assert recoverable("off_target_app", "background") and recoverable("open_not_found", "dry-run")

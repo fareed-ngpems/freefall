@@ -201,7 +201,7 @@ def test_drive_consent_omitted_from_planner_hints():
         async with client() as (ws, s):
             await send(ws, "client.state", drive_consent=False, frontmost_app="Notes")
             await asyncio.sleep(0.05)
-            hints = "\n".join(s.brain(planning=False).hints)
+            hints = "\n".join(s.brain(planning=False).planner_hints())
             assert "drive_consent" not in hints
             assert "Notes" in hints
 
@@ -214,12 +214,19 @@ def test_stale_replans(monkeypatch):
 
     async def run():
         async with client() as (ws, s):
+            await send(ws, "client.state", frontmost_app="Finder")
             await send(ws, "input.text.append", text="test")
             c = (await until(ws, "computer.commands"))["cmds"][0]
+            await send(ws, "client.state", frontmost_app="TextEdit", ax_focus={"title": "private text"})
             await ws.send(frame(18, "red"))
             await ack(ws, c, False)
             c = (await until(ws, "computer.commands"))["cmds"][0]
             assert c["seq"] == 18 and c["line"] == 'done "new"'
+            first, second = [call["messages"][-1].content for call in planner.calls]
+            assert '"frontmost_app": "Finder"' in first
+            assert '"frontmost_app": "TextEdit"' in second and "Finder" not in second
+            assert "private text" not in second and "drive_consent" not in second
+            assert "The target changed before execution" in second
             await ack(ws, c)
             await until(ws, "task.updated", state="done")
 

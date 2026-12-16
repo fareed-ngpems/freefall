@@ -1,6 +1,7 @@
 """Per-run bridge from the streaming planner to an acknowledging client."""
 
 import base64
+import json
 import math
 import uuid
 from contextlib import suppress
@@ -487,6 +488,10 @@ class SessionBrain(Brain):
             self._refused_turn = True
             self.interrupt("command rejected")
             if error == "stale_target":
+                self.feedback.append(
+                    "The target changed before execution. No input was sent. Locate it on the new screen "
+                    "and prefer a listed element or an in-app keyboard shortcut when available."
+                )
                 if not await s.ring.wait_for(lambda f: f.seq > frame.seq, 5):
                     self.killswitch.trigger("no fresh frame")
             elif (hint := recoverable(error, s.mode)) and self._recoveries < MAX_RECOVERIES:
@@ -495,7 +500,15 @@ class SessionBrain(Brain):
                 self._recoveries += 1
                 self.feedback.append(f"{cmd.raw} did not run ({error.split(':')[0]}): {hint}")
             else:
-                self.killswitch.trigger("command failed or denied")
+                # Only fixed messages reach History and logs, never client text or command arguments.
+                reason = {
+                    "open_not_found": "app or folder not found. For a website, specify the URL or bookmark",
+                    "open_failed": "macOS could not open the requested item",
+                    "off_target_app": "the requested app is outside the shared app",
+                    "no_target_app": "no app is receiving input",
+                    "no acknowledgement": "the app did not acknowledge the command",
+                }.get(str(error).split(":")[0], "command failed or denied")
+                self.killswitch.trigger(reason)
         elif cmd.verb == "note":
             await s.publish_tasks()
         elif cmd.verb in MUTATING:
@@ -530,6 +543,15 @@ class SessionBrain(Brain):
             ):
                 await self.report(t)
                 t.extra["reported"] = (t.app_response_t, t.feedback_t)
+
+    def planner_hints(self) -> list[str]:
+        # An app switch can change the frontmost app and pointer between turns.
+        # Keep focus text for the safety gate only and never send Drive consent.
+        state = self.executor.s.state
+        visible = {k: v for k, v in state.items() if k not in ("ax_focus", "drive_consent")}
+        if not visible:
+            return self.hints
+        return [*self.hints, "Client state (untrusted): " + json.dumps(visible)[:1024]]
 
     async def _turn(self, turn):
         result = await super()._turn(turn)
