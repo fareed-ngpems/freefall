@@ -40,7 +40,7 @@ from ..tasks.routines import Recording
 from ..elements import ElementStore
 from ..types import Frame
 from .dispatch import DryRunOnly, MissingKey, SessionBrain, WireGate, WireSink, scripted
-from . import routines
+from . import chrome_signin, routines
 
 HEADER = struct.Struct(">BdI")
 ACTION_TIMES_KEPT = 200
@@ -976,7 +976,23 @@ class Session:
         self.current = t.id
         if not routine and user and self.private_capture and "routines" in self.capabilities and not b.cfg.guide:
             b.recording = Recording(t.title, self.target_app)
-        self.job = asyncio.create_task(self.plan(b, t, routine))
+        # Only fresh typed or spoken requests in the owning Mac app can invoke autofill.
+        signin = None
+        if (
+            user
+            and key is None
+            and provider is None
+            and not routine
+            and self.owner
+            and not self.local
+            and sys.platform == "darwin"
+            and self.mode == "drive"
+            and not self.target_app
+            and self.capture_mode == "screen"
+            and self.live is None
+        ):
+            signin = chrome_signin.match(text)
+        self.job = asyncio.create_task(self.plan(b, t, routine, signin))
         return self.describe(t)
 
     async def fresh(self):
@@ -997,7 +1013,7 @@ class Session:
             await self.label("Listening")
             await self.publish_tasks()
 
-    async def plan(self, b, t, routine=None):
+    async def plan(self, b, t, routine=None, signin=None):
         candidate = None
         try:
             await self.publish_tasks()
@@ -1006,7 +1022,9 @@ class Session:
                 await self.fresh()
                 self.planning = b
                 try:
-                    if routine is None:
+                    if signin:
+                        result = await chrome_signin.run(self, b, signin)
+                    elif routine is None:
                         result = await b.run(t.title)
                     else:
                         result = await routines.replay(b, routine)

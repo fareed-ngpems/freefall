@@ -221,6 +221,22 @@ To run the brain yourself (another port, a remote machine, your own keys from th
 freefall serve --provider openrouter:anthropic/claude-haiku-5.5 --decider openai:gpt-6-luna
 ```
 
+**Chrome saved sign-in on macOS.** In whole-screen Drive mode, with Live off, keep the login tab active in the intended Chrome profile. Type or say “Sign in to Example” or “Log in to Example and show my dashboard”. This shortcut is opt-in per site. Put the following in `~/.config/freefall/chrome-signins.json`, replacing the example name, host, login path and signed-in path prefix. Keep credentials out of this file.
+
+```json
+{
+  "Example": {
+    "host": "app.example.com",
+    "login": "/login",
+    "success": "/dashboard/"
+  }
+}
+```
+
+Freefall checks the HTTPS host and the active page through macOS Accessibility. It focuses the email field if needed and presses Sign in once when Chrome reports both fields filled. It checks field lengths without reading their contents. This works with simple English email/password forms where Chrome fills both fields automatically. If Chrome needs an account selection, Touch ID or a verification code, complete it in Chrome. Freefall leaves the password manager and security prompts to Chrome.
+
+A matching direct request runs locally during sign-in. A follow-up goes to the planner after the configured signed-in page appears and a new screen frame arrives. The normal screen-sharing and speech settings still apply to other tasks and voice transcription. The shortcut honors Drive consent and the confirmation setting. History replays and model-generated commands cannot invoke it.
+
 **Talk: hold ⌃Space** (Control and Space) from any app, and let go when you are done. The default is ⌃⇧Space (Control+Shift+Space) on a Mac with more than one keyboard layout, because macOS switches the input source on ⌃Space there. Or type in the popover. The shortcut is shown on the last onboarding screen, under the popover's ask field and in Settings > Shortcuts. Before you have a model key, try an instant command such as "scroll down" from the onboarding dry run.
 
 If short push-to-talk clips are transcribed in the wrong language, add an ISO 639-1 language code (such as `fr` for French or `zh` for Chinese) at the top level of the brain's `~/.config/freefall/config.toml`:
