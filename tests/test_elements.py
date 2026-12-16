@@ -154,6 +154,19 @@ def test_prompt_lists_elements_in_the_models_space():
     assert 'statictext "result-label" = "No search yet"' in t.state_text()
 
 
+def test_profile_picker_advice_matches_available_controls():
+    def context(task="Open my Work profile", **kwargs):
+        return build_context(
+            task=task, frame=Frame(jpeg=b"", width=W, height=H, t=0), turn=1, max_turns=3,
+            held="none", confirmed=[], feedback=[], **kwargs,
+        )
+
+    assert "avatar" in context() and "press #N" not in context()
+    assert "press #N" in context(elements=['#5 button "Open Work profile" @80,50'])
+    assert "avatar" not in context(guide=True)
+    assert "avatar" not in context("Open a blank document")
+
+
 def test_store_waits_for_a_table_of_the_frame():
     async def run():
         s = ElementStore()

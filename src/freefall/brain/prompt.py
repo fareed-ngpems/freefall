@@ -364,6 +364,20 @@ def build_context(
         lines.append("Feedback: " + " | ".join(feedback[-6:]))
     for h in hints or []:
         lines.append(h)
+    if not guide and re.search(r"\bprofiles?\b", task, re.I):
+        # Chrome exposes the editable name separately from the profile button.
+        target = (
+            'Prefer press #N on the matching "Open … profile" button when listed. '
+            if elements else ""
+        )
+        lines.append(
+            "If the browser profile picker is visible, use the exact requested profile. "
+            + target
+            + "For a mouse click aim at the centre of its avatar, avoiding the editable name and menu. "
+            "End the turn after selecting it. Check the next screenshot before continuing in that window. "
+            "Do not relaunch the browser or open a URL in the default profile. "
+            "If the picker persists, ask the user to select the profile instead of repeating clicks."
+        )
     if guide:
         lines.append(
             "Mode: guide. Nothing you write is executed in the app: answer, point and draw, then stop. "
