@@ -174,16 +174,48 @@ struct SettingsView: View {
                 HStack {
                     Picker("", selection: Binding(get: { state.provider }, set: { name in
                         state.provider = name
+                        if let account = BrainLaunch.provider(named: name).keyAccount { keyAccount = account }
                         state.model = BrainLaunch.provider(named: name).defaultModel
                         state.brainSettingsChanged()
                     })) {
                         ForEach(BrainLaunch.providers, id: \.name) { Text($0.name).tag($0.name) }
-                    }.labelsHidden().frame(width: 110)
+                    }.labelsHidden().frame(width: 155)
                     TextField("", text: $state.model).font(T.mono).textFieldStyle(.roundedBorder).frame(width: 130)
                         .onSubmit { state.brainSettingsChanged() }
                 }
             }
+            if state.provider == "OpenAI-compatible" {
+                compatibleServer
+            }
             ChatGPTPlanRow(state: state)
+        }
+    }
+
+    @ViewState private var endpointDraft = ""
+
+    private var compatibleServer: some View {
+        let base = BrainLaunch.compatibleBaseURL(endpointDraft)
+        return VStack(alignment: .leading, spacing: 6) {
+            Text("Chat Completions API URL")
+            HStack {
+                TextField("https://server.example/v1", text: $endpointDraft)
+                    .textFieldStyle(.roundedBorder)
+                    .accessibilityLabel("Chat Completions API URL")
+                Button("Apply") {
+                    guard let base else { return }
+                    state.compatibleURL = base
+                    endpointDraft = base
+                    state.brainSettingsChanged()
+                }.disabled(base == nil || base == state.compatibleURL)
+            }
+            Text(base == nil && !endpointDraft.isEmpty
+                 ? "Use HTTPS or local HTTP. Remove credentials, query parameters and fragments."
+                 : "The brain Freefall starts sends screenshots and the saved OPENAI_COMPATIBLE_API_KEY to this server.")
+                .font(T.callout).foregroundStyle(P.ink2)
+        }
+        .onAppear {
+            endpointDraft = state.compatibleURL
+            keyAccount = "OPENAI_COMPATIBLE_API_KEY"
         }
     }
 

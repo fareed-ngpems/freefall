@@ -50,6 +50,8 @@ public enum BrainLaunch {
                  defaultModel: "gemini-3.1-flash-lite", keyHint: "aistudio.google.com/apikey"),
         Provider(name: "DeepSeek", vendor: "deepseek", keyAccount: "DEEPSEEK_API_KEY",
                  defaultModel: "deepseek-flash", keyHint: "platform.deepseek.com/api_keys"),
+        Provider(name: "OpenAI-compatible", vendor: "openai-compatible", keyAccount: "OPENAI_COMPATIBLE_API_KEY",
+                 defaultModel: "glm-5.3-flash", keyHint: "API key from your Chat Completions server"),
         Provider(name: "Local", vendor: "ollama", keyAccount: nil,
                  defaultModel: "qwen2.5vl:7b", keyHint: "Runs on this Mac with Ollama, no key needed"),
         Provider(name: ChatGPTPlan.providerName, vendor: "chatgpt", keyAccount: nil,
@@ -57,6 +59,18 @@ public enum BrainLaunch {
         Provider(name: "Demo", vendor: "fake", keyAccount: nil,
                  defaultModel: "demo", keyHint: "A scripted model for a first look: no key, no network"),
     ]
+
+    /// Accept either the API root or the full URL copied from a Chat Completions request.
+    public static func compatibleBaseURL(_ input: String) -> String? {
+        var base = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !base.contains(where: { $0.isWhitespace }), !base.contains("\\"),
+              KeyCheck.brainAllows(baseURL: base), let parts = URLComponents(string: base),
+              parts.query == nil, parts.fragment == nil else { return nil }
+        while base.hasSuffix("/") { base.removeLast() }
+        let suffix = "/chat/completions"
+        if base.hasSuffix(suffix) { base.removeLast(suffix.count) }
+        return KeyCheck.brainAllows(baseURL: base) ? base : nil
+    }
 
     /// Every Keychain account the app can store (Settings > Models > API keys).
     public static var keyAccounts: [String] { providers.compactMap(\.keyAccount) }

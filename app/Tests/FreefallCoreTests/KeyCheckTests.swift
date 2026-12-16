@@ -7,8 +7,13 @@ import Testing
 
 /// The key check before saving: request shape and verdicts, with a stub network.
 @Suite struct KeyCheckTests {
-    @Test func everyKeyProviderHasAFreeCheckWithTheKeyInAHeader() throws {
+    @Test func builtInKeyProvidersCheckWithTheKeyInAHeader() throws {
         for p in BrainLaunch.providers where p.keyAccount != nil {
+            if p.vendor == "openai-compatible" {
+                // No default host. A custom server may only implement Chat Completions.
+                #expect(KeyCheck.request(provider: p.name, key: "sk-test") == nil)
+                continue
+            }
             let r = try #require(KeyCheck.request(provider: p.name, key: " sk-test \n"), "\(p.name) has no check")
             #expect(r.httpMethod == "GET")
             #expect(r.url?.scheme == "https")

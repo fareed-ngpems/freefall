@@ -79,6 +79,22 @@ import Testing
         return fd
     }
 
+    @Test(.enabled(if: hasVenv)) func compatibleServerUsesChildEnvironment() {
+        let b = repoBrain("compatible")
+        defer { b.stop(); try? FileManager.default.removeItem(at: b.logURL) }
+        let spec = "openai-compatible:glm-5.3-flash"
+        let keys = ["OPENAI_COMPATIBLE_API_KEY": Self.syntheticKey]
+        let base = "https://gpu.example/v1"
+        let port = freePort()
+        #expect(b.start(host: "127.0.0.1", port: port, providerSpec: spec, keys: keys)
+            == .failed("Set the OpenAI-compatible API URL in Settings > Models."))
+        #expect(b.start(host: "127.0.0.1", port: port, providerSpec: spec,
+                        compatibleURL: base + "/chat/completions", keys: keys) == .started)
+        #expect(b.process?.environment?["FREEFALL_OPENAI_COMPATIBLE_BASE_URL"] == base)
+        #expect(b.process?.environment?["OPENAI_COMPATIBLE_API_KEY"] == Self.syntheticKey)
+        #expect(b.process?.environment?["FREEFALL_APP_KEYS"] == "OPENAI_COMPATIBLE_API_KEY")
+    }
+
     @Test func notInstalledSaysWhatToRun() {
         let b = BrainProcess()
         b.install = BrainLaunch.Install(python: "/nonexistent/python", root: "/nonexistent")

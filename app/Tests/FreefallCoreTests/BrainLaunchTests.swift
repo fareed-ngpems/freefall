@@ -11,9 +11,24 @@ import Testing
         #expect(BrainLaunch.spec(provider: "Demo", model: "") == "fake:demo")
         #expect(BrainLaunch.spec(provider: "openai", model: "gpt-6-luna") == "openai:gpt-6-luna")
         #expect(BrainLaunch.keyAccounts == ["OPENROUTER_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "GEMINI_API_KEY",
-                                            "DEEPSEEK_API_KEY"])
+                                            "DEEPSEEK_API_KEY", "OPENAI_COMPATIBLE_API_KEY"])
         #expect(BrainLaunch.spec(provider: "DeepSeek", model: "") == "deepseek:deepseek-flash")
         #expect(BrainLaunch.provider(named: "Demo").keyAccount == nil)
+    }
+
+    @Test func compatibleServer() {
+        let name = "OpenAI-compatible"
+        #expect(BrainLaunch.spec(provider: name, model: "") == "openai-compatible:glm-5.3-flash")
+        #expect(BrainLaunch.brainKeyAccounts(provider: name, liveProvider: "").contains("OPENAI_COMPATIBLE_API_KEY"))
+        let base = "https://gpu.example/v1"
+        #expect(BrainLaunch.compatibleBaseURL("  " + base + "/chat/completions/") == base)
+        #expect(BrainLaunch.compatibleBaseURL("http://localhost:8000/v1/") == "http://localhost:8000/v1")
+        for url in ["", "http://gpu.example", base + "?key=x", base + "#token", "https://user" + "@" + "gpu.example"] {
+            #expect(BrainLaunch.compatibleBaseURL(url) == nil)
+        }
+        #expect(Disclosure.recipients(provider: name, liveProvider: nil, openAIKey: false, localBaseURL: base)
+            == ["the OpenAI-compatible server at gpu.example"])
+        #expect(Disclosure.notesRecipient(provider: name, model: nil, localBaseURL: "http://localhost:8000/v1") == nil)
     }
 
     @Test func brainGetsTheSelectedProvidersKeyNotEveryKey() {
