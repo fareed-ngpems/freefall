@@ -208,6 +208,22 @@ import Testing
         #expect(s.backend(for: WireCommand(cmdID: "c", line: "press #1", mode: "dry-run"))?.targetApp == "FixtureApp")
     }
 
+    @Test func deniedDriveInputStopsBeforePosting() {
+        final class Denied: EventPoster {
+            let hasPostAccess = false
+            func post(_ e: OSEvent, to target: PostTarget) throws { Issue.record("unexpected event") }
+        }
+        let ex = Executor(mode: .drive, poster: Denied())
+        for cmd in [Command.type(text: "test"), .press(keys: ["cmd", "a"])] {
+            let result = ex.execute(cmd, mapping: nil)
+            #expect(!result.ok && result.error == PostError.noPostAccess.description)
+            #expect(result.postedAt == nil && ex.held.isEmpty)
+        }
+        #expect(throws: PostError.noPostAccess) {
+            try ex.postAll([OSEvent(.mouseDown)], to: .system)
+        }
+    }
+
     @Test func failedChordReleasesPostedModifier() {
         final class FailingPoster: EventPoster {
             var sent = [OSEvent]()

@@ -12,7 +12,12 @@ public enum PostTarget: Hashable, Sendable {
 }
 
 public protocol EventPoster: AnyObject {
+    var hasPostAccess: Bool { get }
     func post(_ e: OSEvent, to target: PostTarget) throws
+}
+
+public extension EventPoster {
+    var hasPostAccess: Bool { true }
 }
 
 public enum PostError: Error, CustomStringConvertible, Equatable {
@@ -47,6 +52,7 @@ public final class CGEventPoster: EventPoster {
         source?.localEventsSuppressionInterval = 0
     }
 
+    public var hasPostAccess: Bool { Self.canPost }
     public static var canPost: Bool { CGPreflightPostEventAccess() }
 
     /// kCGMouseEventWindowUnderMousePointer(ThatCanHandleThisEvent).

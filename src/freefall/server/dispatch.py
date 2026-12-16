@@ -502,6 +502,10 @@ class SessionBrain(Brain):
             else:
                 # Only fixed messages reach History and logs, never client text or command arguments.
                 reason = {
+                    "no permission to post events (Accessibility)": (
+                        "macOS blocked input. Remove and re-add Freefall in System Settings > "
+                        "Privacy & Security > Accessibility, then reopen Freefall."
+                    ),
                     "open_not_found": "app or folder not found. For a website, specify the URL or bookmark",
                     "open_failed": "macOS could not open the requested item",
                     "off_target_app": "the requested app is outside the shared app",

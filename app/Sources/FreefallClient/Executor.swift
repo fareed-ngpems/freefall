@@ -280,6 +280,10 @@ public final class Executor {
     /// stops the batch (held keys are released) with `TargetLeftFront`.
     func postAll(_ evs: [OSEvent], to target: PostTarget, beforeKey: (() -> Bool)? = nil) throws {
         do {
+            // CGEvent.post silently drops denied input. Check once per batch,
+            // leaving release-only cleanup available even after a revocation.
+            if evs.contains(where: { ![.sleep, .keyUp, .mouseUp].contains($0.kind) }),
+               !poster.hasPostAccess { throw PostError.noPostAccess }
             for e in evs {
                 if let beforeKey, e.kind == .keyDown || e.kind == .unicode, !beforeKey() { throw TargetLeftFront() }
                 try poster.post(e, to: target)

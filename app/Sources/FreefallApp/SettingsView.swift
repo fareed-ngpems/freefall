@@ -185,37 +185,10 @@ struct SettingsView: View {
                 }
             }
             if state.provider == "OpenAI-compatible" {
-                compatibleServer
+                CompatibleServerField(state: state)
+                    .onAppear { keyAccount = "OPENAI_COMPATIBLE_API_KEY" }
             }
             ChatGPTPlanRow(state: state)
-        }
-    }
-
-    @ViewState private var endpointDraft = ""
-
-    private var compatibleServer: some View {
-        let base = BrainLaunch.compatibleBaseURL(endpointDraft)
-        return VStack(alignment: .leading, spacing: 6) {
-            Text("Chat Completions API URL")
-            HStack {
-                TextField("https://server.example/v1", text: $endpointDraft)
-                    .textFieldStyle(.roundedBorder)
-                    .accessibilityLabel("Chat Completions API URL")
-                Button("Apply") {
-                    guard let base else { return }
-                    state.compatibleURL = base
-                    endpointDraft = base
-                    state.brainSettingsChanged()
-                }.disabled(base == nil || base == state.compatibleURL)
-            }
-            Text(base == nil && !endpointDraft.isEmpty
-                 ? "Use HTTPS or local HTTP. Remove credentials, query parameters and fragments."
-                 : "The brain Freefall starts sends screenshots and the saved OPENAI_COMPATIBLE_API_KEY to this server.")
-                .font(T.callout).foregroundStyle(P.ink2)
-        }
-        .onAppear {
-            endpointDraft = state.compatibleURL
-            keyAccount = "OPENAI_COMPATIBLE_API_KEY"
         }
     }
 
@@ -307,7 +280,7 @@ struct SettingsView: View {
                 permissionRow("Screen Recording", CGPreflightScreenCaptureAccess()) {
                     PermissionsModel.open("Privacy_ScreenCapture")
                 }
-                permissionRow("Accessibility", AXIsProcessTrusted()) {
+                permissionRow("Accessibility", PermissionsModel.inputAllowed) {
                     PermissionsModel.open("Privacy_Accessibility")
                 }
                 permissionRow("Microphone", mic.status == .authorized,
@@ -578,6 +551,36 @@ struct SettingsView: View {
                     }
                 }
             }
+        }
+    }
+}
+
+struct CompatibleServerField: View {
+    @ObservedObject var state: AppState
+    @ViewState private var endpointDraft = ""
+
+    var body: some View {
+        let base = BrainLaunch.compatibleBaseURL(endpointDraft)
+        return VStack(alignment: .leading, spacing: 6) {
+            Text("Chat Completions API URL")
+            HStack {
+                TextField("https://server.example/v1", text: $endpointDraft)
+                    .textFieldStyle(.roundedBorder)
+                    .accessibilityLabel("Chat Completions API URL")
+                Button("Apply") {
+                    guard let base else { return }
+                    state.compatibleURL = base
+                    endpointDraft = base
+                    state.brainSettingsChanged()
+                }.disabled(base == nil || base == state.compatibleURL)
+            }
+            Text(base == nil && !endpointDraft.isEmpty
+                 ? "Use HTTPS or local HTTP. Remove credentials, query parameters and fragments."
+                 : "The brain Freefall starts sends screenshots and the saved OPENAI_COMPATIBLE_API_KEY to this server.")
+                .font(T.callout).foregroundStyle(P.ink2)
+        }
+        .onAppear {
+            endpointDraft = state.compatibleURL
         }
     }
 }

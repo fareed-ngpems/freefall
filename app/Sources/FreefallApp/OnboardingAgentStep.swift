@@ -15,6 +15,7 @@ extension OnboardingView {
     static let manualProviders: [(value: String, title: String)] = [
         ("OpenAI", "OpenAI"), ("Anthropic", "Anthropic"), ("Gemini", "Gemini"),
         ("OpenRouter", "OpenRouter"), ("DeepSeek", "DeepSeek"), ("Local", "Ollama"),
+        ("OpenAI-compatible", "OpenAI-compatible"),
     ]
 
     var chosen: BrainLaunch.Provider { BrainLaunch.provider(named: state.provider) }
@@ -179,13 +180,18 @@ extension OnboardingView {
                        value: showManual ? "Open" : "Closed")
             if showManual {
                 VStack(alignment: .leading, spacing: 10) {
-                    OBSegments(label: "Provider", options: Self.manualProviders,
-                               selection: Binding(get: { state.provider }, set: { pick($0) }))
+                    ForEach([0, 4], id: \.self) { start in
+                        OBSegments(label: "Provider", options: Array(Self.manualProviders.dropFirst(start).prefix(4)),
+                                   selection: Binding(get: { state.provider }, set: { pick($0) }))
+                    }
                     if Self.manualProviders.contains(where: { $0.value == state.provider }) {
                         if state.provider == "Local" {
                             Text("Ollama on this Mac. No key, no cloud. Install Ollama and pull the model once; Freefall never downloads it for you.")
                                 .font(.callout).foregroundStyle(OB.ink2).fixedSize(horizontal: false, vertical: true)
                         } else {
+                            if state.provider == "OpenAI-compatible" {
+                                CompatibleServerField(state: state)
+                            }
                             keyRow
                         }
                         modelRow
@@ -204,6 +210,7 @@ extension OnboardingView {
 
     @ViewBuilder var keyRow: some View {
         if let account = chosen.keyAccount {
+            let custom = chosen.name == "OpenAI-compatible"
             HStack(spacing: 10) {
                 if hasKey && !keyDraft.replacing {
                     OBStatusTag(on: true, onText: keyCheck == .done(.notVerified) ? "Key saved, not verified" : "Key saved in Keychain")
@@ -219,11 +226,11 @@ extension OnboardingView {
                                 .onSubmit(checkAndSaveKey)
                         }
                     }
-                    .obControl("\(chosen.name) API key", hint: "Checked with \(chosen.name), then saved to the login Keychain, never to a file. Return does this.")
-                    Button(keyCheck == .checking ? "Checking" : "Check and save", action: checkAndSaveKey)
+                    .obControl("\(chosen.name) API key", hint: custom ? "Saved in the login Keychain without verification" : "Checked with \(chosen.name), then saved to the login Keychain, never to a file. Return does this.")
+                    Button(custom ? "Save key" : (keyCheck == .checking ? "Checking" : "Check and save"), action: checkAndSaveKey)
                         .buttonStyle(OBSecondaryButton())
                         .disabled(!keyDraft.canSave || keyCheck == .checking)
-                        .obControl("Check and save key", hint: "Asks \(chosen.name) whether the key works (a free request, no screenshot), then saves it to the login Keychain")
+                        .obControl(custom ? "Save key" : "Check and save key", hint: custom ? "Save without verification" : "Asks \(chosen.name) whether the key works (a free request, no screenshot), then saves it to the login Keychain")
                 }
             }
             if case .done(let verdict) = keyCheck {
@@ -246,7 +253,7 @@ extension OnboardingView {
                 Label("Could not save to Keychain. Try again.", systemImage: "exclamationmark.triangle.fill")
                     .font(.callout).foregroundStyle(OB.ink)
             }
-            Text("Get one at \(chosen.keyHint). Kept as \(account) in your login Keychain.")
+            Text(custom ? "Use your server key. Freefall saves it in Keychain without verification." : "Get one at \(chosen.keyHint). Kept as \(account) in your login Keychain.")
                 .font(.callout).foregroundStyle(OB.ink2)
         }
     }
@@ -272,6 +279,10 @@ extension OnboardingView {
     /// the user may save it anyway.
     func checkAndSaveKey() {
         guard chosen.keyAccount != nil, keyDraft.canSave, keyCheck != .checking else { return }
+        if chosen.name == "OpenAI-compatible" {
+            saveKey()
+            return
+        }
         let provider = chosen.name, key = keyDraft.value
         keyCheck = .checking
         Task { @MainActor in

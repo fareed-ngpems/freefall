@@ -1091,7 +1091,8 @@ final class AppState: ObservableObject {
     }
 
     func commandDone(_ c: WireCommand, _ out: ExecOutcome) {
-        var s = Step(id: c.cmd_id, line: c.line, text: Step.words(for: c.line), status: out.ok ? .done : .failed, ok: out.ok, via: out.via)
+        var s = Step(id: c.cmd_id, line: c.line, text: out.error == PostError.noPostAccess.description
+                     ? "Input blocked by macOS Accessibility" : Step.words(for: c.line), status: out.ok ? .done : .failed, ok: out.ok, via: out.via)
         if let w = confirmStarted.removeValue(forKey: c.cmd_id) { s.waitedMs = Date().timeIntervalSince(w) * 1000 }
         TaskBook.record(s, session: brainSession, in: &tasks)
     }
@@ -1157,7 +1158,8 @@ enum HistoryStore {
 /// Permission checks; none of these prompt.
 final class PermissionsModel: ObservableObject {
     @Published var screen = CGPreflightScreenCaptureAccess()
-    @Published var accessibility = AXIsProcessTrusted()
+    static var inputAllowed: Bool { AXIsProcessTrusted() && CGEventPoster.canPost }
+    @Published var accessibility = PermissionsModel.inputAllowed
     // Microphone state lives in MicrophonePermission (FreefallClient/Audio.swift).
     private var timer: Timer?
 
@@ -1172,11 +1174,11 @@ final class PermissionsModel: ObservableObject {
     }
     func refresh() {
         screen = CGPreflightScreenCaptureAccess()
-        accessibility = AXIsProcessTrusted()
+        accessibility = Self.inputAllowed
     }
     /// Accessibility, Screen Recording and Microphone are all allowed (no prompt).
     static var allGranted: Bool {
-        AXIsProcessTrusted() && CGPreflightScreenCaptureAccess()
+        inputAllowed && CGPreflightScreenCaptureAccess()
             && AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
     }
     static func open(_ pane: String) {

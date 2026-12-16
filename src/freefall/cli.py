@@ -1588,6 +1588,19 @@ def cmd_serve(args):
         print(f"note: {note}", flush=True)
     if os.environ.get("FREEFALL_EXIT_WITH_APP") == "1":
         exit_with_app()
+        if sys.platform == "darwin":
+            try:
+                import Quartz
+
+                from .act.ax import is_trusted
+
+                print(
+                    f"brain permissions: accessibility={is_trusted()} "
+                    f"post_events={bool(Quartz.CGPreflightPostEventAccess())}",
+                    flush=True,
+                )
+            except Exception:
+                print("brain permissions unavailable", flush=True)
     from .audio import local_speech
 
     if local_speech.is_local(cfg.stt):

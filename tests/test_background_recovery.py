@@ -193,7 +193,14 @@ def test_everything_else_still_stops_the_task(monkeypatch, mode, error):
     assert len(seen) == 1
 
 
-def test_drive_missing_app_explains_failure_without_echoing_client_text(monkeypatch):
+@pytest.mark.parametrize(
+    "error, explanation",
+    [
+        ("open_not_found", "app or folder not found"),
+        ("no permission to post events (Accessibility)", "macOS blocked input"),
+    ],
+)
+def test_drive_explains_failure_without_echoing_client_text(monkeypatch, error, explanation):
     as_brain_host(monkeypatch, "macos")
     seen = []
     planner(monkeypatch, [['open "Missing"']], seen)
@@ -203,9 +210,9 @@ def test_drive_missing_app_explains_failure_without_echoing_client_text(monkeypa
             s.cfg.provider = "openrouter:test/planner"
             await send(ws, "input.text.append", text="find the portal in my browser")
             c = (await until(ws, "computer.commands"))["cmds"][0]
-            await refuse(ws, c, "open_not_found: private detail")
+            await refuse(ws, c, f"{error}: private detail")
             failure = await until(ws, "error", code="stopped")
-            assert "app or folder not found" in failure["message"]
+            assert explanation in failure["message"]
             assert "private detail" not in failure["message"]
             await until(ws, "task.updated", state="stopped")
 
